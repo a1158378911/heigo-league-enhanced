@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+
+{% block title %}管理面板 - HEIGO 联赛{% endblock %}
+
+{% block head %}
+<style>
+/* 批量操作样式 */
+.bulk-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.select-all-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--card-bg);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.batch-selector {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.batch-selector select {
+    padding: 6px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-color);
+    font-size: 13px;
+}
+
+/* 表格复选框 */
+.checkbox-cell {
+    width: 40px;
+    text-align: center;
+}
+
+/* 快捷评级 */
+.quick-rating {
+    display: flex;
+    gap: 4px;
+}
+
+.quick-rating-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.quick-rating-btn.S { background: #FFD700; color: #000; }
+.quick-rating-btn.A { background: #C0C0C0; color: #000; }
+.quick-rating-btn.B { background: #CD7F32; color: #fff; }
+.quick-rating-btn.C { background: #8B4513; color: #fff; }
+
+.quick-rating-btn:hover { transform: scale(1.1); }
+.quick-rating-btn.active { box-shadow: 0 0 0 2px var(--text-color); }
+
+/* 行内编辑 */
+.editable-field {
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.editable-field:hover {
+    background: rgba(0,0,0,0.05);
+}
+
+.editable-field input, .editable-field select {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--accent-blue);
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+/* 导入导出区域 */
+.import-export-area {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.io-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+}
+
+.io-card h4 {
+    color: var(--text-color);
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.io-card p {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.file-upload-wrapper {
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+}
+
+.file-upload-wrapper input[type=file] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+
+/* 统计卡片增强 */
+.stat-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.stat-trend {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 18px;
+}
+
+/* 通知提示 */
+.notification-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: 500;
+    z-index: 9999;
+    animation: slideIn 0.3s ease;
+}
+
+.notification-toast.success { background: #4CAF50; }
+.notification-toast.error { background: #F44336; }
+.notification-toast.info { background: #2196F3; }
+
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+    <a href="{{ url_for('main.index') }}">首页</a>
+    <span class="separator">/</span>
+    <span>管理面板</span>
+</div>
+
+<div class="admin-layout">
+    <!-- 侧边栏 -->
+    <aside class="admin-sidebar">
+        <div class="admin-sidebar-title">管理菜单</div>
+        <a href="{{ url_for('admin.dashboard') }}" class="admin-nav-item active">
+            📊 数据总览
+        </a>
+        <a href="{{ url_for('admin.create_coach') }}" class="admin-nav-item">
+            ➕ 添加教练
+        </a>
+        <a href="{{ url_for('admin.import_data') }}" class="admin-nav-item">
+            📥 数据导入
+        </a>
+        <a href="{{ url_for('main.coach_list') }}" class="admin-nav-item">
+            👥 教练列表
+        </a>
+        <hr style="border: none; border-top: 1px solid var(--border-color); margin: 16px 0;">
+        <a href="{{ url_for('admin.admin_logout') }}" class="admin-nav-item">
+            🚪 退出登录
+        </a>
+    </aside>
+
+    <!-- 主内容 -->
+    <div class="admin-content">
+        <div class="admin-header">
+            <h2>📊 数据总览</h2>
+            <div style="display: flex; gap: 8px;">
+                <button onclick="exportData()" class="btn btn-secondary btn-sm">
+                    📤 导出 CSV
+                </button>
+                <a href="{{ url_for('admin.create_coach') }}" class="btn btn-primary btn-sm">
+                    ➕ 添加教练
+                </a>
+            </div>
+        </div>
+
+        <!-- 统计 -->
+        <div class="stats-grid" style="margin-bottom: 24px;">
+            <div class="stat-card">
+                <div class="stat-trend">🏆</div>
+                <div class="stat-number" id="stat-super">{{ level_stats.get('超级', 0) }}</div>
+                <div class="stat-label">超级联赛</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-trend">🥈</div>
+                <div class="stat-number" id="stat-first">{{ level_stats.get('甲级', 0) }}</div>
+                <div class="stat-label">甲级联赛</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-trend">🥉</div>
+                <div class="stat-number" id="stat-second">{{ level_stats.get('乙级', 0) }}</div>
+                <div class="stat-label">乙级联赛</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-trend">📋</div>
+                <div class="stat-number" id="stat-total">{{ coaches|length }}</div>
+                <div class="stat-label">教练总数</div>
+            </div>
+        </div>
+
+        <!-- 导入导出快捷入口 -->
+        <div class="import-export-area">
+            <div class="io-card">
+                <h4>📥 批量导入</h4>
+                <p>从 Excel/CSV 批量导入教练数据</p>
+                <a href="{{ url_for('admin.import_data') }}" class="btn btn-primary btn-sm">
+                    开始导入
+                </a>
+            </div>
+            <div class="io-card">
+                <h4>📤 数据导出</h4>
+                <p>导出所有教练数据为 CSV 文件</p>
+                <button onclick="exportData()" class="btn btn-secondary btn-sm">
+                    导出 CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- 批量操作栏 -->
+        {% if coaches %}
+        <div class="bulk-actions">
+            <div class="select-all-container">
+                <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                <label for="selectAll" style="cursor: pointer; font-size: 13px;">全选</label>
+            </div>
+            
+            <div class="batch-selector">
+                <select id="batchLevel">
+                    <option value="">选择级别...</option>
+                    <option value="超级">超级联赛</option>
+                    <option value="甲级">甲级联赛</option>
+                    <option value="乙级">乙级联赛</option>
+                </select>
+                <button onclick="batchUpdate('level')" class="btn btn-secondary btn-sm">批量修改级别</button>
+            </div>
+            
+            <div class="batch-selector">
+                <select id="batchRating">
+                    <option value="">选择评级...</option>
+                    <option value="S">S 级</option>
+                    <option value="A">A 级</option>
+                    <option value="B">B 级</option>
+                    <option value="C">C 级</option>
+                </select>
+                <button onclick="batchUpdate('rating')" class="btn btn-secondary btn-sm">批量修改评级</button>
+            </div>
+            
+            <button onclick="batchDelete()" class="btn btn-danger btn-sm" style="margin-left: auto;">
+                🗑️ 批量删除
+            </button>
+        </div>
+        {% endif %}
+
+        <!-- 教练列表 -->
+        {% if coaches %}
+        <div style="overflow-x: auto;">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th class="checkbox-cell"><input type="checkbox" id="headerSelect" onchange="toggleSelectAll()"></th>
+                        <th>ID</th>
+                        <th>游戏 ID</th>
+                        <th>俱乐部</th>
+                        <th>级别</th>
+                        <th>快捷评级</th>
+                        <th>冠军</th>
+                        <th>加入时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for coach in coaches %}
+                    <tr id="row-{{ coach.id }}">
+                        <td class="checkbox-cell">
+                            <input type="checkbox" class="coach-select" data-id="{{ coach.id }}">
+                        </td>
+                        <td>{{ coach.id }}</td>
+                        <td>
+                            <a href="{{ url_for('main.coach_detail', coach_id=coach.id) }}" 
+                               style="color: var(--accent-blue); font-weight: 600;">
+                                {{ coach.game_id }}
+                            </a>
+                        </td>
+                        <td>{{ coach.club_name }}</td>
+                        <td>
+                            <span class="level-tag {% if coach.league_level == '超级' %}super{% elif coach.league_level == '甲级' %}first{% else %}second{% endif %}">
+                                {{ coach.league_level }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="quick-rating">
+                                <button class="quick-rating-btn S {% if coach.rating == 'S' %}active{% endif %}" 
+                                        onclick="quickRating({{ coach.id }}, 'S', {{ coach.stars }})">S</button>
+                                <button class="quick-rating-btn A {% if coach.rating == 'A' %}active{% endif %}" 
+                                        onclick="quickRating({{ coach.id }}, 'A', {{ coach.stars }})">A</button>
+                                <button class="quick-rating-btn B {% if coach.rating == 'B' %}active{% endif %}" 
+                                        onclick="quickRating({{ coach.id }}, 'B', {{ coach.stars }})">B</button>
+                                <button class="quick-rating-btn C {% if coach.rating == 'C' %}active{% endif %}" 
+                                        onclick="quickRating({{ coach.id }}, 'C', {{ coach.stars }})">C</button>
+                            </div>
+                        </td>
+                        <td style="color: var(--accent-gold); font-weight: 600;">🏆 {{ coach.honor_count }}</td>
+                        <td style="color: var(--text-muted);">{{ coach.join_date or '-' }}</td>
+                        <td class="actions">
+                            <a href="{{ url_for('admin.edit_coach', coach_id=coach.id) }}" 
+                               class="btn btn-secondary btn-sm">✏️ 编辑</a>
+                            <form method="POST" action="{{ url_for('admin.delete_coach', coach_id=coach.id) }}" 
+                                  style="display: inline;" 
+                                  onsubmit="return confirm('确定要删除教练 {{ coach.game_id }} 吗？')">
+                                <button type="submit" class="btn btn-danger btn-sm">🗑️ 删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <h3>暂无教练数据</h3>
+            <p>点击"添加教练"或"数据导入"开始录入数据</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// 全选/取消全选
+function toggleSelectAll() {
+    const headerCheckbox = document.getElementById('headerSelect');
+    const checkboxes = document.querySelectorAll('.coach-select');
+    checkboxes.forEach(cb => cb.checked = headerCheckbox.checked);
+}
+
+// 获取选中的教练 ID
+function getSelectedIds() {
+    const checkboxes = document.querySelectorAll('.coach-select:checked');
+    return Array.from(checkboxes).map(cb => parseInt(cb.dataset.id));
+}
+
+// 批量更新
+async function batchUpdate(type) {
+    const ids = getSelectedIds();
+    if (ids.length === 0) {
+        showNotification('请先选择要修改的教练', 'error');
+        return;
+    }
+    
+    let value;
+    if (type === 'level') {
+        value = document.getElementById('batchLevel').value;
+    } else if (type === 'rating') {
+        value = document.getElementById('batchRating').value;
+    }
+    
+    if (!value) {
+        showNotification('请选择要修改的值', 'error');
+        return;
+    }
+    
+    const updates = type === 'level' ? { league_level: value } : { rating: value };
+    
+    try {
+        const response = await fetch('/api/coaches/bulk-update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids, updates })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showNotification(`成功更新 ${result.updated} 条记录`, 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showNotification(result.error || '更新失败', 'error');
+        }
+    } catch (error) {
+        showNotification('网络错误，请重试', 'error');
+    }
+}
+
+// 批量删除
+async function batchDelete() {
+    const ids = getSelectedIds();
+    if (ids.length === 0) {
+        showNotification('请先选择要删除的教练', 'error');
+        return;
+    }
+    
+    if (!confirm(`确定要删除选中的 ${ids.length} 位教练吗？此操作不可恢复！`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/coaches/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showNotification(`成功删除 ${result.deleted} 条记录`, 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showNotification(result.error || '删除失败', 'error');
+        }
+    } catch (error) {
+        showNotification('网络错误，请重试', 'error');
+    }
+}
+
+// 快捷评级
+async function quickRating(coachId, rating, stars) {
+    try {
+        const response = await fetch(`/api/coaches/${coachId}/quick-rating`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rating, stars })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showNotification(`评级已更新为 ${result.rating_display}`, 'success');
+            // 更新按钮状态
+            const row = document.getElementById(`row-${coachId}`);
+            row.querySelectorAll('.quick-rating-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent === rating) btn.classList.add('active');
+            });
+        }
+    } catch (error) {
+        showNotification('更新失败，请重试', 'error');
+    }
+}
+
+// 导出数据
+function exportData() {
+    window.location.href = '/api/coaches/export';
+    showNotification('导出已开始', 'info');
+}
+
+// 显示通知
+function showNotification(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `notification-toast ${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.style.animation = 'slideIn 0.3s ease reverse';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+</script>
+{% endblock %}

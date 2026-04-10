@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}数据导入 - HEIGO 联赛{% endblock %}
+
+{% block head %}
+<style>
+.import-container {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.import-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.import-card h3 {
+    color: var(--text-color);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.template-info {
+    background: rgba(33, 150, 243, 0.08);
+    border-left: 4px solid #2196F3;
+    padding: 16px;
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+
+.template-info h4 {
+    color: #2196F3;
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+
+.template-info ul {
+    margin-left: 20px;
+    color: var(--text-color);
+    font-size: 13px;
+}
+
+.template-info li {
+    margin-bottom: 6px;
+}
+
+.upload-area {
+    border: 2px dashed var(--border-color);
+    border-radius: 12px;
+    padding: 40px;
+    text-align: center;
+    transition: all 0.3s;
+    cursor: pointer;
+}
+
+.upload-area:hover, .upload-area.dragover {
+    border-color: var(--accent-blue);
+    background: rgba(33, 150, 243, 0.05);
+}
+
+.upload-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.upload-text {
+    color: var(--text-color);
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+.upload-hint {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+#fileInput {
+    display: none;
+}
+
+.progress-container {
+    margin-top: 20px;
+    display: none;
+}
+
+.progress-bar {
+    height: 8px;
+    background: #e0e0e0;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #4CAF50, #8BC34A);
+    width: 0%;
+    transition: width 0.3s;
+}
+
+.result-box {
+    background: #f5f5f5;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 16px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.result-success {
+    color: #4CAF50;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.result-error {
+    color: #F44336;
+    font-size: 13px;
+    font-family: monospace;
+    white-space: pre-wrap;
+}
+
+.sample-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
+    font-size: 13px;
+}
+
+.sample-table th, .sample-table td {
+    border: 1px solid #e0e0e0;
+    padding: 8px;
+    text-align: left;
+}
+
+.sample-table th {
+    background: #f5f5f5;
+    font-weight: 600;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+    <a href="{{ url_for('main.index') }}">首页</a>
+    <span class="separator">/</span>
+    <a href="{{ url_for('admin.dashboard') }}">管理面板</a>
+    <span class="separator">/</span>
+    <span>数据导入</span>
+</div>
+
+<div class="import-container">
+    <div class="import-card">
+        <h3>📥 CSV 数据导入</h3>
+        
+        <div class="template-info">
+            <h4>📋 CSV 文件格式要求</h4>
+            <ul>
+                <li><strong>游戏 ID</strong> - 必填，教练在游戏中的 ID（唯一标识）</li>
+                <li><strong>俱乐部</strong> - 必填，当前执教的俱乐部名称</li>
+                <li><strong>联赛级别</strong> - 必填，可选：超级、甲级、乙级</li>
+                <li><strong>加入时间</strong> - 可选，格式：YYYY-MM 或 YYYY-MM-DD</li>
+                <li><strong>论坛 ID</strong> - 可选，论坛用户名</li>
+                <li><strong>职业生涯</strong> - 可选，文字描述</li>
+                <li><strong>评级</strong> - 可选，S/A/B/C（默认 C）</li>
+                <li><strong>星级</strong> - 可选，1-5（默认 1）</li>
+                <li><strong>荣誉</strong> - 可选，多个冠军用逗号分隔</li>
+                <li><strong>座右铭</strong> - 可选，个人签名</li>
+            </ul>
+            
+            <h4 style="margin-top: 16px;">📄 CSV 示例</h4>
+            <table class="sample-table">
+                <thead>
+                    <tr>
+                        <th>游戏 ID</th>
+                        <th>俱乐部</th>
+                        <th>联赛级别</th>
+                        <th>加入时间</th>
+                        <th>论坛 ID</th>
+                        <th>评级</th>
+                        <th>星级</th>
+                        <th>荣誉</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>MagicChicken</td>
+                        <td>托特纳姆热刺</td>
+                        <td>超级</td>
+                        <td>2024-01</td>
+                        <td>魔法鸡</td>
+                        <td>S</td>
+                        <td>5</td>
+                        <td>超级联赛冠军，杯赛冠军</td>
+                    </tr>
+                    <tr>
+                        <td>CoachWang</td>
+                        <td>拜仁慕尼黑</td>
+                        <td>甲级</td>
+                        <td>2024-03</td>
+                        <td>王教练</td>
+                        <td>A</td>
+                        <td>3</td>
+                        <td>甲级联赛冠军</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">点击选择 CSV 文件</div>
+            <div class="upload-hint">或将文件拖拽到此处</div>
+            <input type="file" id="fileInput" accept=".csv" onchange="handleFileSelect(event)">
+        </div>
+        
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div id="progressText" style="text-align: center; color: var(--text-muted); font-size: 13px;">
+                正在导入...
+            </div>
+        </div>
+        
+        <div class="result-box" id="resultBox" style="display: none;">
+            <div class="result-success" id="resultSuccess"></div>
+            <div class="result-error" id="resultError"></div>
+        </div>
+    </div>
+    
+    <div class="import-card">
+        <h3>💡 导入说明</h3>
+        <ul style="margin-left: 20px; color: var(--text-color); font-size: 14px; line-height: 1.8;">
+            <li>CSV 文件必须使用 <strong>UTF-8 编码</strong></li>
+            <li>第一行必须是表头（列名）</li>
+            <li>如果游戏 ID 已存在，将<strong>更新</strong>该教练的信息</li>
+            <li>如果游戏 ID 不存在，将<strong>创建</strong>新教练</li>
+            <li>导入过程中如遇错误，会显示详细错误信息</li>
+            <li>建议先导出当前数据作为备份，再进行批量导入</li>
+        </ul>
+        
+        <div style="margin-top: 20px; display: flex; gap: 12px;">
+            <button onclick="downloadTemplate()" class="btn btn-secondary">
+                📥 下载模板 CSV
+            </button>
+            <button onclick="location.href='{{ url_for('admin.dashboard') }}'" class="btn btn-primary">
+                返回管理面板
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 处理文件选择
+function handleFileSelect(event) {
+    const file = event.target.files[0];
+    if (file) {
+        uploadFile(file);
+    }
+}
+
+// 拖拽支持
+const uploadArea = document.querySelector('.upload-area');
+uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadArea.classList.add('dragover');
+});
+
+uploadArea.addEventListener('dragleave', () => {
+    uploadArea.classList.remove('dragover');
+});
+
+uploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.csv')) {
+        uploadFile(file);
+    } else {
+        alert('请上传 CSV 文件');
+    }
+});
+
+// 上传文件
+async function uploadFile(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    document.getElementById('progressContainer').style.display = 'block';
+    document.getElementById('resultBox').style.display = 'none';
+    
+    // 模拟进度
+    let progress = 0;
+    const interval = setInterval(() => {
+        if (progress < 90) {
+            progress += 10;
+            document.getElementById('progressFill').style.width = progress + '%';
+        }
+    }, 200);
+    
+    try {
+        const response = await fetch('/api/coaches/import', {
+            method: 'POST',
+            body: formData
+        });
+        
+        clearInterval(interval);
+        document.getElementById('progressFill').style.width = '100%';
+        
+        const result = await response.json();
+        
+        document.getElementById('resultBox').style.display = 'block';
+        
+        if (result.success) {
+            document.getElementById('resultSuccess').innerHTML = 
+                `✅ 导入成功！<br>新导入：${result.imported} 条 | 更新：${result.updated} 条`;
+            
+            if (result.errors && result.errors.length > 0) {
+                document.getElementById('resultError').innerHTML = 
+                    '⚠️ 部分行导入失败：\n' + result.errors.join('\n');
+            }
+            
+            // 1 秒后跳转到管理面板
+            setTimeout(() => {
+                window.location.href = '/admin/dashboard';
+            }, 2000);
+        } else {
+            document.getElementById('resultError').innerHTML = 
+                '❌ 导入失败：' + (result.error || '未知错误');
+        }
+    } catch (error) {
+        clearInterval(interval);
+        document.getElementById('resultBox').style.display = 'block';
+        document.getElementById('resultError').innerHTML = 
+            '❌ 网络错误：' + error.message;
+    }
+}
+
+// 下载模板
+function downloadTemplate() {
+    const csvContent = 
+        '游戏 ID，俱乐部，联赛级别，加入时间，论坛 ID，职业生涯，评级，星级，荣誉，座右铭\n' +
+        'MagicChicken，托特纳姆热刺，超级，2024-01，魔法鸡，多年 FM 玩家，S,5，超级联赛冠军，永不言弃\n' +
+        'CoachWang，拜仁慕尼黑，甲级，2024-03，王教练，新手教练，A,3，甲级联赛冠军，努力学习\n';
+    
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'heigo_coaches_template.csv';
+    link.click();
+}
+</script>
+{% endblock %}

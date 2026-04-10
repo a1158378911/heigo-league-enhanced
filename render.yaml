@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: heigo-league-enhanced
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn run:app
+    healthCheckPath: /
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: heigo-db
+          property: connectionString
+
+databases:
+  - name: heigo-db
